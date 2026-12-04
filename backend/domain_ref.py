@@ -101,6 +101,34 @@ def shrink_estimate(soak_hours: float, acid_ph: float) -> float:
     return round(0.08 + 0.01 * max(0.0, 3.0 - acid_ph) + 0.002 * h, 4)
 
 
+INCIDENT_LOG_14: list[dict[str, str]] = [
+    {
+        "code": "tannbark-14",
+        "incident": "张数与皮重双影",
+        "main_chain": "出库张数与称重皮重必须同笔对齐",
+        "gate": "张数皮重闸",
+        "correctness": (
+            "甲路径：张数与皮重回写进入同一数据库事务，败则正式区保持无新行；"
+            "乙路径：沉入影子对账匣，正式双边栏升正前静默，再原子迁入。"
+            "二选一，禁两路并用。本班定甲。"
+        ),
+        "adjudication": "本班取甲：同事务双写；乙仅作影子对账匣保留口令，不参与正式落笔。",
+        "lane_a": "甲「只写一边正式脏行」：事务失败后正式区不得留单边脏行。",
+        "lane_b": "乙「总览页把双影刷成已平假绿」：影匣未升正前总览必须维持双影红灯。",
+        "race": "争用面钉死「张数皮重闸」：假绿分属不同服务，禁止单点救齐三红；并发双请求不得双成。",
+        "commands": [
+            "同笔对齐：POST /api/outbound/align {shipment_code, bin_id, sheet_count, tare_kg}",
+            "影子对账匣：GET /api/weigh/shadow · POST /api/weigh/promote {shipment_code}",
+            "总览口径：GET /api/outbound/summary · 闸键「张数皮重闸」",
+        ],
+    }
+]
+
+
+def incident_log() -> list[dict[str, str]]:
+    return INCIDENT_LOG_14
+
+
 def handbook() -> dict[str, Any]:
     return {
         "steps": TAN_PROCESS_STEPS,
@@ -110,6 +138,7 @@ def handbook() -> dict[str, Any]:
         "vat_temps": VAT_TEMP_PROFILE,
         "thickness_uses": THICKNESS_BY_USE,
         "customers": CUSTOMER_SEGMENTS,
+        "incidents": incident_log(),
     }
 
 

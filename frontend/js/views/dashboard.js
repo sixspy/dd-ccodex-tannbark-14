@@ -1,7 +1,7 @@
 const ViewDashboard = {
   emits: ["msg"],
   data() {
-    return { stats: {}, meta: null };
+    return { stats: {}, meta: null, summary: { items: [], shadow_pending: 0, all_aligned: false } };
   },
   async mounted() {
     await this.reload();
@@ -9,9 +9,14 @@ const ViewDashboard = {
   methods: {
     async reload() {
       try {
-        const [d, m] = await Promise.all([BarkApi.dashboard(), BarkApi.meta()]);
+        const [d, m, s] = await Promise.all([
+          BarkApi.dashboard(),
+          BarkApi.meta(),
+          BarkApi.outboundSummary(),
+        ]);
         this.stats = d.data || {};
         this.meta = m;
+        this.summary = s.data || { items: [], shadow_pending: 0, all_aligned: false };
       } catch (e) {
         this.$emit("msg", e.message);
       }
@@ -38,6 +43,34 @@ const ViewDashboard = {
         <div class="stat-card"><div class="num">{{ stats.passed_gauge || 0 }}</div><div class="lbl">合格检厚</div></div>
         <div class="stat-card"><div class="num">{{ stats.cut_orders || 0 }}</div><div class="lbl">发运单</div></div>
       </div>
+      <button class="btn" style="margin-top:12px" @click="reload">刷新</button>
+    </div>
+    <div class="panel">
+      <h3>张数皮重闸 · 总览</h3>
+      <p style="font-size:0.82rem;color:#c4a574">
+        双边栏未升正一律判「双影」；影子对账匣静默沉底，未升正当笔不得刷成「已平」假绿。
+      </p>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="num" :style="{color: summary.all_aligned ? '#7fb069' : '#d9534f'}">
+            {{ summary.all_aligned ? '已平' : '双影' }}
+          </div>
+          <div class="lbl">闸口径</div>
+        </div>
+        <div class="stat-card"><div class="num">{{ summary.shadow_pending || 0 }}</div><div class="lbl">影匣待升正</div></div>
+      </div>
+      <table class="data" style="margin-top:12px">
+        <thead><tr><th>出库单</th><th>张数</th><th>皮重kg</th><th>车道</th><th>双影/已平</th></tr></thead>
+        <tbody>
+          <tr v-for="i in summary.items" :key="i.lane + i.shipment_code">
+            <td>{{ i.shipment_code }}</td>
+            <td>{{ i.sheet_count === null ? '—' : i.sheet_count }}</td>
+            <td>{{ i.tare_kg === null ? '—' : i.tare_kg }}</td>
+            <td>{{ i.lane }}</td>
+            <td><span class="tag" :class="i.aligned ? 'ok' : 'bad'">{{ i.status }}</span></td>
+          </tr>
+        </tbody>
+      </table>
       <button class="btn" style="margin-top:12px" @click="reload">刷新</button>
     </div>
     <div class="panel" v-if="meta">

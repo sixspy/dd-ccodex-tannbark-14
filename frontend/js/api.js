@@ -68,6 +68,14 @@ const BarkApi = (() => {
     cutCreate: (body) => req("/api/cut/orders", { method: "POST", body: JSON.stringify(body) }),
     cutShip: (id) => req(`/api/cut/orders/${id}/ship`, { method: "POST" }),
     ledger: (lotId) => req(`/api/hides/lots/${lotId}/ledger`),
+    outboundFormal: () => req("/api/outbound/formal"),
+    outboundAlign: (body) =>
+      req("/api/outbound/align", { method: "POST", body: JSON.stringify(body) }),
+    outboundSummary: () => req("/api/outbound/summary"),
+    weighShadow: () => req("/api/weigh/shadow"),
+    weighPromote: (body) =>
+      req("/api/weigh/promote", { method: "POST", body: JSON.stringify(body) }),
+    locks: () => req("/api/mutex/locks"),
     stubsPh: () => req("/api/stubs/ph"),
     stubsTemp: (vatCode) =>
       req("/api/stubs/bath-temp" + (vatCode ? `?vat_code=${encodeURIComponent(vatCode)}` : "")),

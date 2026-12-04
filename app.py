@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from backend import (
     bath_temp_stub,
     bin_flow,
+    count_tare_gate,
     cut_ship_flow,
     domain_ref,
     gauge_flow,
@@ -20,9 +21,11 @@ from backend import (
     identity,
     liquor_seal_flow,
     mutex,
+    outbound_count_flow,
     ph_stub,
     pickle_flow,
     policy,
+    shadow_reconcile_flow,
     store,
     tan_batch_flow,
 )
@@ -143,6 +146,17 @@ class CutOrderBody(BaseModel):
     gauge_id: int
     sample_m2: float
     ship_to: str = ""
+
+
+class CountWeightBody(BaseModel):
+    shipment_code: str
+    bin_id: int
+    sheet_count: int
+    tare_kg: float
+
+
+class ShadowPromoteBody(BaseModel):
+    shipment_code: str
 
 
 @app.get("/api/health")
@@ -464,6 +478,54 @@ def api_cut_ship(order_id: int, authorization: str | None = Header(None), x_toke
 def api_ledger(lot_id: int, authorization: str | None = Header(None), x_token: str | None = Header(None)):
     _user(authorization, x_token)
     return {"ok": True, "items": cut_ship_flow.ledger_for_lot(conn(), lot_id)}
+
+
+@app.get("/api/outbound/formal")
+def api_outbound_formal(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "items": outbound_count_flow.list_formal(conn())}
+
+
+@app.post("/api/outbound/align")
+def api_outbound_align(
+    body: CountWeightBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    user = _user(authorization, x_token, write=True)
+    item = count_tare_gate.align_shipment(
+        conn(),
+        user,
+        shipment_code=body.shipment_code,
+        bin_id=body.bin_id,
+        sheet_count=body.sheet_count,
+        tare_kg=body.tare_kg,
+    )
+    return {"ok": True, "item": item}
+
+
+@app.get("/api/weigh/shadow")
+def api_weigh_shadow(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "items": shadow_reconcile_flow.list_shadow(conn())}
+
+
+@app.post("/api/weigh/promote")
+def api_weigh_promote(
+    body: ShadowPromoteBody,
+    authorization: str | None = Header(None),
+    x_token: str | None = Header(None),
+):
+    user = _user(authorization, x_token, write=True)
+    row = shadow_reconcile_flow.promote(conn(), body.shipment_code)
+    identity.audit(conn(), user["username"], "影子对账匣升正", body.shipment_code)
+    return {"ok": True, "item": row}
+
+
+@app.get("/api/outbound/summary")
+def api_outbound_summary(authorization: str | None = Header(None), x_token: str | None = Header(None)):
+    _user(authorization, x_token)
+    return {"ok": True, "data": count_tare_gate.outbound_summary(conn())}
 
 
 @app.get("/api/stubs/ph")

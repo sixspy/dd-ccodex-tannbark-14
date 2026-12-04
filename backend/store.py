@@ -220,6 +220,28 @@ CREATE TABLE IF NOT EXISTS meta_flags (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS outbound_formal (
+  id INTEGER PRIMARY KEY,
+  shipment_code TEXT NOT NULL UNIQUE,
+  bin_id INTEGER NOT NULL REFERENCES leather_bins(id),
+  sheet_count INTEGER,
+  tare_kg REAL,
+  aligned INTEGER NOT NULL DEFAULT 0,
+  operator TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  CHECK (aligned = 0 OR (sheet_count IS NOT NULL AND tare_kg IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS shadow_reconcile (
+  id INTEGER PRIMARY KEY,
+  shipment_code TEXT NOT NULL UNIQUE,
+  count_side INTEGER NOT NULL,
+  tare_side REAL NOT NULL,
+  source TEXT NOT NULL DEFAULT '',
+  promoted INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
 """
 
 
